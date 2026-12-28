@@ -11,7 +11,7 @@ XPRA_DISPLAY="${XPRA_DISPLAY:-:100}"
 XPRA_PORT="${XPRA_PORT:-14500}"
 XPRA_BIND="${XPRA_BIND:-0.0.0.0:${XPRA_PORT}}"
 XVFB_SCREEN="${XVFB_SCREEN:-1280x800x24}"
-DISCORD_ARGS="${DISCORD_ARGS:---no-sandbox --disable-gpu}"
+DISCORD_ARGS="${DISCORD_ARGS:---no-sandbox}"
 
 log() {
     printf '%s %s\n' "$(date -Iseconds)" "$*"
@@ -19,7 +19,8 @@ log() {
 
 # The Kubernetes deployment mounts a shared emptyDir at /run/user/1000 and a
 # PVC at /home/discord/.config/discord. Prepare both before dropping privileges.
-mkdir -p "${HOME_DIR}/.config/discord" "${RUNTIME_DIR}"
+mkdir -p "${HOME_DIR}/.config/discord" "${RUNTIME_DIR}" /tmp/.X11-unix
+chmod 1777 /tmp/.X11-unix
 if [ "$(stat -c '%u:%g' "${HOME_DIR}/.config/discord")" != "${DISCORD_UID}:${DISCORD_GID}" ]; then
     chown -R "${DISCORD_UID}:${DISCORD_GID}" "${HOME_DIR}/.config/discord"
 fi
@@ -43,6 +44,8 @@ TCP_OPT="${XPRA_BIND}"
 if [ -n "${XPRA_PASSWORD:-}" ]; then
     TCP_OPT="${TCP_OPT},auth=env"
 fi
+
+export XPRA_DEFAULT_VFB_RESOLUTION="${XVFB_SCREEN%x*}"
 
 log "starting Xpra on ${XPRA_BIND} (display ${XPRA_DISPLAY})"
 # shellcheck disable=SC2086

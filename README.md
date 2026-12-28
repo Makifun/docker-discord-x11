@@ -38,7 +38,7 @@ For a native Xpra client instead of the browser: `xpra attach tcp://host:14500/`
 | `XPRA_BIND` | `0.0.0.0:${XPRA_PORT}` | Full Xpra `--bind-tcp` value |
 | `XPRA_PASSWORD` | unset | If set, enables Xpra `env` authentication (`XPRA_PASSWORD`) |
 | `XVFB_SCREEN` | `1280x800x24` | Virtual screen geometry |
-| `DISCORD_ARGS` | `--no-sandbox --disable-gpu` | Arguments passed to `/usr/bin/discord` |
+| `DISCORD_ARGS` | `--no-sandbox` | Arguments passed to `/usr/bin/discord` (`--disable-gpu` breaks Discord 1.0.177 startup) |
 | `XPRA_EXTRA_ARGS` | unset | Additional Xpra arguments |
 
 Audio input/output is disabled in Xpra. A PulseAudio null sink is started for

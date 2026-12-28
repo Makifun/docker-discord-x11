@@ -36,9 +36,10 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd -g 1000 discord \
  && useradd -u 1000 -g 1000 -m -d /home/discord -s /bin/bash discord \
- && mkdir -p /run/user/1000 /home/discord/.config/pulse \
+ && mkdir -p /run/user/1000 /home/discord/.config/pulse /tmp/.X11-unix \
  && chown -R discord:discord /home/discord /run/user/1000 \
  && chmod 700 /run/user/1000 \
+ && chmod 1777 /tmp/.X11-unix \
  && printf '\n# Dummy audio sink for headless Discord\nload-module module-null-sink sink_name=dummy sink_properties=device.description=Dummy\nset-default-sink dummy\n' >> /etc/pulse/default.pa
 
 COPY start.sh /usr/local/bin/start.sh
@@ -49,4 +50,4 @@ EXPOSE 14500
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
   CMD curl -fsS "http://127.0.0.1:${XPRA_PORT}/" >/dev/null || exit 1
 
-ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/usr/local/bin/start.sh"]
+ENTRYPOINT ["/usr/bin/tini", "-g", "-s", "--", "/usr/local/bin/start.sh"]
