@@ -27,9 +27,25 @@ fi
 chown "${DISCORD_UID}:${DISCORD_GID}" "${HOME_DIR}" "${HOME_DIR}/.config" "${RUNTIME_DIR}"
 chmod 700 "${RUNTIME_DIR}"
 
-# Discord 1.0.x can hang on "Starting..." when it reuses a stale Chromium HTTP
-# cache. Start with an empty cache; keep the rest of the profile.
-rm -rf "${HOME_DIR}/.config/discord/Cache"
+# Discord 1.0.x can hang on "Starting..." when it reuses stale Chromium
+# caches. Clear them at start; keep profile data such as cookies and storage.
+rm -rf \
+    "${HOME_DIR}/.config/discord/Cache" \
+    "${HOME_DIR}/.config/discord/Code Cache" \
+    "${HOME_DIR}/.config/discord/GPUCache" \
+    "${HOME_DIR}/.config/discord/GPUPersistentCache" \
+    "${HOME_DIR}/.config/discord/DawnGraphiteCache" \
+    "${HOME_DIR}/.config/discord/DawnWebGPUCache" \
+    "${HOME_DIR}/.config/discord/blob_storage"
+
+# SKIP_HOST_UPDATE stops Discord from replacing its host under the running
+# container. It still downloads missing modules (including discord_krisp,
+# which 1.0.177 needs to start) via the updater.
+SETTINGS_FILE="${HOME_DIR}/.config/discord/settings.json"
+if [ ! -s "${SETTINGS_FILE}" ]; then
+    printf '%s\n' '{"SKIP_HOST_UPDATE": true}' > "${SETTINGS_FILE}"
+    chown "${DISCORD_UID}:${DISCORD_GID}" "${SETTINGS_FILE}"
+fi
 
 # No host audio device is available. PulseAudio with a null sink keeps Electron
 # from having to fall back to a missing audio backend.

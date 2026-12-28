@@ -59,8 +59,14 @@ matches the `DRPP_UID=1000` / `DRPS_UID=1000` sidecars:
   CiliumNetworkPolicy, as with the old kasmcord setup.
 - Put a TCP `livenessProbe` on port `14500`.
 
-The startup script removes `~/.config/discord/Cache` before launching Discord
-because stale Chromium HTTP cache has caused "Starting..." hangs.
+The start script clears Chromium caches (`Cache`, `Code Cache`, `GPUCache`,
+etc.) and seeds `settings.json` with `{"SKIP_HOST_UPDATE": true}` on a fresh
+profile. That prevents host self-updates inside the running container and
+lets Discord's updater install missing optional modules (such as
+`discord_krisp`, which 1.0.177 needs) on first start.
+
+Mount a memory-backed `/dev/shm` of **512Mi** or larger. A 64Mi default
+`/dev/shm` can make the Discord renderer crash while loading its web client.
 
 ## GitHub Actions
 
