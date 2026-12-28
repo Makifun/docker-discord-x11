@@ -38,7 +38,7 @@ For a native Xpra client instead of the browser: `xpra attach tcp://host:14500/`
 | `XPRA_BIND` | `0.0.0.0:${XPRA_PORT}` | Full Xpra `--bind-tcp` value |
 | `XPRA_PASSWORD` | unset | If set, enables Xpra `env` authentication (`XPRA_PASSWORD`) |
 | `XVFB_SCREEN` | `1280x800x24` | Virtual screen geometry |
-| `DISCORD_ARGS` | `--no-sandbox` | Arguments passed to `/usr/bin/discord` (`--disable-gpu` breaks Discord 1.0.177 startup) |
+| `DISCORD_ARGS` | `--no-sandbox --disable-dev-shm-usage` | Arguments passed to `/usr/bin/discord` (`--disable-gpu` breaks Discord 1.0.177 startup) |
 | `XPRA_EXTRA_ARGS` | unset | Additional Xpra arguments |
 
 Audio input/output is disabled in Xpra. A PulseAudio null sink is started for
@@ -67,8 +67,10 @@ optional modules baked into `/opt/discord-seed` (`discord_krisp`,
 needs. This avoids host self-updates inside the running container and makes
 fresh profiles start reliably.
 
-Mount a memory-backed `/dev/shm` of **512Mi** or larger. A 64Mi default
-`/dev/shm` can make the Discord renderer crash while loading its web client.
+Mount a memory-backed `/dev/shm` of 512Mi as a safety margin. The default
+`DISCORD_ARGS` includes `--disable-dev-shm-usage`, so Chromium puts shared
+memory under `/tmp` instead of `/dev/shm`; without it the Discord 1.0.177
+renderer crashes or hangs at "Starting..." while loading the web client.
 
 ## GitHub Actions
 

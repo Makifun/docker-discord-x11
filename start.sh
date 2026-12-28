@@ -11,7 +11,7 @@ XPRA_DISPLAY="${XPRA_DISPLAY:-:100}"
 XPRA_PORT="${XPRA_PORT:-14500}"
 XPRA_BIND="${XPRA_BIND:-0.0.0.0:${XPRA_PORT}}"
 XVFB_SCREEN="${XVFB_SCREEN:-1280x800x24}"
-DISCORD_ARGS="${DISCORD_ARGS:---no-sandbox}"
+DISCORD_ARGS="${DISCORD_ARGS:---no-sandbox --disable-dev-shm-usage}"
 
 log() {
     printf '%s %s\n' "$(date -Iseconds)" "$*"
