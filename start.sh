@@ -47,10 +47,39 @@ if [ ! -s "${SETTINGS_FILE}" ]; then
     chown "${DISCORD_UID}:${DISCORD_GID}" "${SETTINGS_FILE}"
 fi
 
+run_as_discord() {
+    setpriv --reuid="${DISCORD_USER}" --regid="${DISCORD_USER}" --init-groups -- "$@"
+}
+
+# Bootstrap the Discord host into a fresh profile before Xpra starts. The
+# module seed in the image adds the optional modules that 1.0.177 needs.
+if ! ls -d "${HOME_DIR}/.config/discord"/app-* >/dev/null 2>&1; then
+    log "bootstrapping Discord host"
+    if ! run_as_discord /usr/share/discord/updater_bootstrap --no-gui \
+        "${HOME_DIR}/.config/discord" stable >/tmp/discord-bootstrap.log 2>&1; then
+        log "warning: Discord bootstrap failed; see /tmp/discord-bootstrap.log"
+    fi
+fi
+
+for app_dir in "${HOME_DIR}/.config/discord"/app-*; do
+    [ -d "${app_dir}" ] || continue
+    version="${app_dir##*/app-}"
+    seed_dir="/opt/discord-seed/${version}/modules"
+    [ -d "${seed_dir}" ] || continue
+    mkdir -p "${app_dir}/modules"
+    for src in "${seed_dir}"/*; do
+        [ -d "${src}" ] || continue
+        name="${src##*/}"
+        if [ ! -d "${app_dir}/modules/${name}" ]; then
+            cp -a "${src}" "${app_dir}/modules/"
+            chown -R "${DISCORD_UID}:${DISCORD_GID}" "${app_dir}/modules/${name}"
+        fi
+    done
+done
+
 # No host audio device is available. PulseAudio with a null sink keeps Electron
 # from having to fall back to a missing audio backend.
-if ! setpriv --reuid="${DISCORD_USER}" --regid="${DISCORD_USER}" --init-groups -- \
-    pulseaudio --start --exit-idle-time=-1 >/dev/null 2>&1; then
+if ! run_as_discord pulseaudio --start --exit-idle-time=-1 >/dev/null 2>&1; then
     log "warning: pulseaudio failed to start; continuing without audio"
 fi
 

@@ -11,6 +11,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
     XDG_RUNTIME_DIR=/run/user/1000 \
     XPRA_PORT=14500
 
+COPY fetch_modules.py /usr/local/lib/fetch_modules.py
+
 # Xpra packages are not recent enough in Debian bookworm; use xpra.org's repo.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
@@ -19,6 +21,7 @@ RUN apt-get update \
       fonts-dejavu-core \
       libgl1 \
       pulseaudio \
+      python3-brotli \
       tini \
       util-linux \
       xauth \
@@ -40,7 +43,10 @@ RUN apt-get update \
  && chown -R discord:discord /home/discord /run/user/1000 \
  && chmod 700 /run/user/1000 \
  && chmod 1777 /tmp/.X11-unix \
- && printf '\n# Dummy audio sink for headless Discord\nload-module module-null-sink sink_name=dummy sink_properties=device.description=Dummy\nset-default-sink dummy\n' >> /etc/pulse/default.pa
+ && printf '\n# Dummy audio sink for headless Discord\nload-module module-null-sink sink_name=dummy sink_properties=device.description=Dummy\nset-default-sink dummy\n' >> /etc/pulse/default.pa \
+ && DISCORD_VERSION="$(dpkg-query -W -f='${Version}' discord)" \
+ && python3 /usr/local/lib/fetch_modules.py "${DISCORD_VERSION}" /opt/discord-seed \
+ && chmod -R a+rX /opt/discord-seed
 
 COPY start.sh /usr/local/bin/start.sh
 RUN chmod 0755 /usr/local/bin/start.sh

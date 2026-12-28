@@ -61,9 +61,11 @@ matches the `DRPP_UID=1000` / `DRPS_UID=1000` sidecars:
 
 The start script clears Chromium caches (`Cache`, `Code Cache`, `GPUCache`,
 etc.) and seeds `settings.json` with `{"SKIP_HOST_UPDATE": true}` on a fresh
-profile. That prevents host self-updates inside the running container and
-lets Discord's updater install missing optional modules (such as
-`discord_krisp`, which 1.0.177 needs) on first start.
+profile. It bootstraps the Discord host into the profile, then copies the
+optional modules baked into `/opt/discord-seed` (`discord_krisp`,
+`discord_rpc`, `discord_game_utils`, `discord_zstd`) that Discord 1.0.177
+needs. This avoids host self-updates inside the running container and makes
+fresh profiles start reliably.
 
 Mount a memory-backed `/dev/shm` of **512Mi** or larger. A 64Mi default
 `/dev/shm` can make the Discord renderer crash while loading its web client.
