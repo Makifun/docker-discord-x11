@@ -1,0 +1,71 @@
+#!/bin/sh
+set -eu
+
+DISCORD_UID=1000
+DISCORD_GID=1000
+DISCORD_USER=discord
+HOME_DIR=/home/discord
+RUNTIME_DIR=/run/user/${DISCORD_UID}
+
+XPRA_DISPLAY="${XPRA_DISPLAY:-:100}"
+XPRA_PORT="${XPRA_PORT:-14500}"
+XPRA_BIND="${XPRA_BIND:-0.0.0.0:${XPRA_PORT}}"
+XVFB_SCREEN="${XVFB_SCREEN:-1280x800x24}"
+DISCORD_ARGS="${DISCORD_ARGS:---no-sandbox --disable-gpu}"
+
+log() {
+    printf '%s %s\n' "$(date -Iseconds)" "$*"
+}
+
+# The Kubernetes deployment mounts a shared emptyDir at /run/user/1000 and a
+# PVC at /home/discord/.config/discord. Prepare both before dropping privileges.
+mkdir -p "${HOME_DIR}/.config/discord" "${RUNTIME_DIR}"
+if [ "$(stat -c '%u:%g' "${HOME_DIR}/.config/discord")" != "${DISCORD_UID}:${DISCORD_GID}" ]; then
+    chown -R "${DISCORD_UID}:${DISCORD_GID}" "${HOME_DIR}/.config/discord"
+fi
+chown "${DISCORD_UID}:${DISCORD_GID}" "${HOME_DIR}" "${HOME_DIR}/.config" "${RUNTIME_DIR}"
+chmod 700 "${RUNTIME_DIR}"
+
+# Discord 1.0.x can hang on "Starting..." when it reuses a stale Chromium HTTP
+# cache. Start with an empty cache; keep the rest of the profile.
+rm -rf "${HOME_DIR}/.config/discord/Cache"
+
+# No host audio device is available. PulseAudio with a null sink keeps Electron
+# from having to fall back to a missing audio backend.
+if ! setpriv --reuid="${DISCORD_USER}" --regid="${DISCORD_USER}" --init-groups -- \
+    pulseaudio --start --exit-idle-time=-1 >/dev/null 2>&1; then
+    log "warning: pulseaudio failed to start; continuing without audio"
+fi
+
+# Auth is normally handled by the reverse proxy and network policy. Setting
+# XPRA_PASSWORD enables Xpra's built-in env auth for direct connections.
+TCP_OPT="${XPRA_BIND}"
+if [ -n "${XPRA_PASSWORD:-}" ]; then
+    TCP_OPT="${TCP_OPT},auth=env"
+fi
+
+log "starting Xpra on ${XPRA_BIND} (display ${XPRA_DISPLAY})"
+# shellcheck disable=SC2086
+exec setpriv --reuid="${DISCORD_USER}" --regid="${DISCORD_USER}" --init-groups -- \
+    xpra start "${XPRA_DISPLAY}" \
+        --daemon=no \
+        --exit-with-children=yes \
+        --start-child="/usr/bin/discord ${DISCORD_ARGS}" \
+        --xvfb="Xvfb +extension Composite -screen 0 ${XVFB_SCREEN} -nolisten tcp -noreset" \
+        --bind-tcp="${TCP_OPT}" \
+        --html=on \
+        --audio=no \
+        --speaker=disabled \
+        --microphone=disabled \
+        --pulseaudio=no \
+        --printing=no \
+        --webcam=no \
+        --file-transfer=no \
+        --open-files=no \
+        --open-url=no \
+        --notifications=no \
+        --system-tray=no \
+        --dbus-control=no \
+        --mdns=no \
+        --session-name=discord \
+        ${XPRA_EXTRA_ARGS:-}
